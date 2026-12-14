@@ -18,6 +18,10 @@ jobs:
     steps:
       - name: checkout code
         uses: actions/checkout@main
+      - name: install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config
       - name: cache mise dependencies
         uses: actions/cache@main
         with:
