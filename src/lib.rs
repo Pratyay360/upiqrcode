@@ -1,8 +1,13 @@
 mod utils;
 
+#[wasm_bindgen(start)]
+pub fn init() {
+    utils::set_panic_hook();
+}
+
 use js_sys::{Promise, Reflect};
-use qrcode::render::svg;
 use qrcode::QrCode;
+use qrcode::render::svg;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
 
@@ -45,9 +50,7 @@ fn get_str(obj: &JsValue, key: &str) -> Option<String> {
 
 fn validate(pa: &Option<String>, pn: &Option<String>) -> Result<(), String> {
     match (pa, pn) {
-        (None, _) | (_, None) => {
-            Err("Virtual Payee's Address/Payee's Name is compulsory".into())
-        }
+        (None, _) | (_, None) => Err("Virtual Payee's Address/Payee's Name is compulsory".into()),
         (Some(pa), Some(pn)) if pa.trim().len() < 5 || pn.trim().len() < 4 => {
             Err("Virtual Payee's Address/Payee's Name is too short.".into())
         }
@@ -91,7 +94,6 @@ fn generate_svg(intent: &str) -> Result<String, String> {
         .map(|code| code.render::<svg::Color>().min_dimensions(200, 200).build())
 }
 
-
 #[wasm_bindgen]
 pub fn upiqrcode(params: IUpiqrcodeParams) -> Promise {
     future_to_promise(async move {
@@ -104,15 +106,15 @@ pub fn upiqrcode(params: IUpiqrcodeParams) -> Promise {
         let intent = build_url(
             "upi://pay?",
             &[
-                ("pa",  pa),
-                ("pn",  pn),
-                ("am",  get_str(&params, "amount")),
+                ("pa", pa),
+                ("pn", pn),
+                ("am", get_str(&params, "amount")),
                 ("mam", get_str(&params, "minimumAmount")),
-                ("cu",  get_str(&params, "currency")),
-                ("me",  get_str(&params, "payeeMerchantCode")),
+                ("cu", get_str(&params, "currency")),
+                ("me", get_str(&params, "payeeMerchantCode")),
                 ("tid", get_str(&params, "transactionId")),
-                ("tr",  get_str(&params, "transactionRef")),
-                ("tn",  get_str(&params, "transactionNote")),
+                ("tr", get_str(&params, "transactionRef")),
+                ("tn", get_str(&params, "transactionNote")),
                 ("url", get_str(&params, "transactionRefUrl")),
             ],
         );
@@ -120,10 +122,12 @@ pub fn upiqrcode(params: IUpiqrcodeParams) -> Promise {
         let qr = generate_svg(&intent).map_err(|e| JsValue::from_str(&e))?;
 
         let result = js_sys::Object::new();
-        Reflect::set(&result, &JsValue::from_str("qr"), &JsValue::from_str(&qr))
-            .map_err(|e| e)?;
-        Reflect::set(&result, &JsValue::from_str("intent"), &JsValue::from_str(&intent))
-            .map_err(|e| e)?;
+        Reflect::set(&result, &JsValue::from_str("qr"), &JsValue::from_str(&qr))?;
+        Reflect::set(
+            &result,
+            &JsValue::from_str("intent"),
+            &JsValue::from_str(&intent),
+        )?;
 
         Ok(result.into())
     })

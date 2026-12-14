@@ -21,4 +21,4 @@ run = "wasm-pack build --target web"
 
 [tasks.upload]
 description="upload wasm package"
-run = [ "mise run build", "wasm-pack publish" ]
+run = [ "mise run build", "wasm-pack publish", "npx jsr publish" ]

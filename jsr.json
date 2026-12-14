@@ -1,0 +1,17 @@
+{
+  "name": "@pratyay360/upiqrcode",
+  "version": "1.5.10",
+  "license": "Apache-2.0",
+  "exports": "./mod.ts",
+  "publish": {
+    "include": [
+      "mod.ts",
+      "pkg/upiqrcode.js",
+      "pkg/upiqrcode.d.ts",
+      "pkg/upiqrcode_bg.wasm",
+      "pkg/upiqrcode_bg.wasm.d.ts",
+      "README.md",
+      "LICENSE_APACHE"
+    ]
+  }
+}
