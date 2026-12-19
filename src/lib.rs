@@ -1,15 +1,17 @@
-mod utils;
-
-#[wasm_bindgen(start)]
-pub fn init() {
-    utils::set_panic_hook();
-}
+use std::fmt::Write as _;
 
 use js_sys::{Promise, Reflect};
 use qrcode::QrCode;
 use qrcode::render::svg;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
+
+mod utils;
+
+#[wasm_bindgen(start)]
+pub fn init() {
+    utils::set_panic_hook();
+}
 
 #[wasm_bindgen(typescript_custom_section)]
 const TS_TYPES: &'static str = r#"
@@ -32,14 +34,22 @@ export interface UpiqrcodeResult {
 }
 "#;
 
-#[wasm_bindgen]
-extern "C" {
-    #[wasm_bindgen(typescript_type = "UpiqrcodeParams")]
-    pub type IUpiqrcodeParams;
+mod js_types {
+    #![allow(unsafe_op_in_unsafe_fn)]
 
-    #[wasm_bindgen(typescript_type = "UpiqrcodeResult")]
-    pub type IUpiqrcodeResult;
+    use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(typescript_type = "UpiqrcodeParams")]
+        pub type IUpiqrcodeParams;
+
+        #[wasm_bindgen(typescript_type = "UpiqrcodeResult")]
+        pub type IUpiqrcodeResult;
+    }
 }
+
+pub use js_types::{IUpiqrcodeParams, IUpiqrcodeResult};
 
 fn get_str(obj: &JsValue, key: &str) -> Option<String> {
     Reflect::get(obj, &JsValue::from_str(key))
@@ -48,7 +58,7 @@ fn get_str(obj: &JsValue, key: &str) -> Option<String> {
         .filter(|s| !s.trim().is_empty())
 }
 
-fn validate(pa: &Option<String>, pn: &Option<String>) -> Result<(), String> {
+fn validate(pa: Option<&str>, pn: Option<&str>) -> Result<(), String> {
     match (pa, pn) {
         (None, _) | (_, None) => Err("Virtual Payee's Address/Payee's Name is compulsory".into()),
         (Some(pa), Some(pn)) if pa.trim().len() < 5 || pn.trim().len() < 4 => {
@@ -71,7 +81,7 @@ fn build_url(base: &str, params: &[(&str, Option<String>)]) -> String {
     if pairs.is_empty() {
         base.to_string()
     } else {
-        format!("{}{}", base, pairs.join("&"))
+        format!("{base}{}", pairs.join("&"))
     }
 }
 
@@ -80,9 +90,11 @@ fn percent_encode(s: &str) -> String {
     for byte in s.bytes() {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(byte as char)
+                out.push(byte as char);
             }
-            b => out.push_str(&format!("%{:02X}", b)),
+            b => {
+                let _ = write!(out, "%{b:02X}");
+            }
         }
     }
     out
@@ -90,7 +102,7 @@ fn percent_encode(s: &str) -> String {
 
 fn generate_svg(intent: &str) -> Result<String, String> {
     QrCode::new(intent.as_bytes())
-        .map_err(|e| format!("QR encode error: {}", e))
+        .map_err(|e| format!("QR encode error: {e}"))
         .map(|code| code.render::<svg::Color>().min_dimensions(200, 200).build())
 }
 
@@ -101,7 +113,7 @@ pub fn upiqrcode(params: IUpiqrcodeParams) -> Promise {
         let pa = get_str(&params, "payeeVPA");
         let pn = get_str(&params, "payeeName");
 
-        validate(&pa, &pn).map_err(|e| JsValue::from_str(&e))?;
+        validate(pa.as_deref(), pn.as_deref()).map_err(|e| JsValue::from_str(&e))?;
 
         let intent = build_url(
             "upi://pay?",
@@ -139,4 +151,43 @@ pub fn svg_qr_code(intent: String) -> Promise {
         let svg = generate_svg(&intent).map_err(|e| JsValue::from_str(&e))?;
         Ok(JsValue::from_str(&svg))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_payee_fields() {
+        assert!(validate(None, Some("Merchant")).is_err());
+        assert!(validate(Some("a@upi"), None).is_err());
+        assert!(validate(Some("a@b"), Some("Merchant")).is_err());
+        assert!(validate(Some("a@upi"), Some("ABC")).is_err());
+        assert!(validate(Some("merchant@bank"), Some("Acme Corp")).is_ok());
+    }
+
+    #[test]
+    fn encodes_and_builds_upi_url() {
+        let url = build_url(
+            "upi://pay?",
+            &[
+                ("pa", Some("merchant@bank".into())),
+                ("pn", Some("Acme Corp".into())),
+                ("am", Some("499.00".into())),
+                ("tn", Some("Order #1".into())),
+                ("tr", None),
+            ],
+        );
+        assert_eq!(
+            url,
+            "upi://pay?pa=merchant%40bank&pn=Acme%20Corp&am=499.00&tn=Order%20%231"
+        );
+    }
+
+    #[test]
+    fn renders_svg_qr_code() {
+        let svg = generate_svg("upi://pay?pa=merchant%40bank&pn=Acme%20Corp").unwrap();
+        assert!(svg.contains("<svg"));
+        assert!(svg.contains("</svg>"));
+    }
 }

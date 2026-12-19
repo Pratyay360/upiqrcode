@@ -1,8 +1,9 @@
 [tools]
 cargo-binstall = "latest"
 "github:wasm-bindgen/wasm-pack" = "latest"
-node = "25"
+node = "latest"
 rust = "latest"
+rust-analyzer = "latest"
 
 
 

@@ -60,9 +60,9 @@ let initPromise: Promise<unknown> | undefined;
 function ensureInitialized(): Promise<unknown> {
   initPromise ??= (async () => {
     if (wasmUrl.protocol !== "file:") {
-      return init(wasmUrl);
+      return init({ module_or_path: wasmUrl });
     }
-    return init(await readWasmFromDisk());
+    return init({ module_or_path: await readWasmFromDisk() });
   })();
   return initPromise;
 }
@@ -71,6 +71,11 @@ async function readWasmFromDisk(): Promise<Uint8Array> {
   const runtime = globalThis as {
     Deno?: { readFile(path: URL): Promise<Uint8Array> };
     Bun?: { file(path: URL): { arrayBuffer(): Promise<ArrayBuffer> } };
+    process?: {
+      getBuiltinModule?: (
+        id: string,
+      ) => { readFile(path: URL): Promise<Uint8Array> } | undefined;
+    };
   };
   if (runtime.Deno) {
     return runtime.Deno.readFile(wasmUrl);
@@ -78,7 +83,14 @@ async function readWasmFromDisk(): Promise<Uint8Array> {
   if (runtime.Bun) {
     return new Uint8Array(await runtime.Bun.file(wasmUrl).arrayBuffer());
   }
-  const { readFile } = await import("node:fs/promises");
+  const fs = runtime.process?.getBuiltinModule?.("node:fs/promises");
+  if (fs) {
+    return fs.readFile(wasmUrl);
+  }
+  const nodeFsSpecifier = "node:fs/promises";
+  const { readFile } = (await import(nodeFsSpecifier)) as {
+    readFile(path: URL): Promise<Uint8Array>;
+  };
   return readFile(wasmUrl);
 }
 

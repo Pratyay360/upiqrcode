@@ -8,6 +8,7 @@ use wasm_bindgen_test::*;
 wasm_bindgen_test_configure!(run_in_browser);
 
 #[wasm_bindgen_test]
-fn pass() {
-    assert_eq!(1 + 1, 2);
+fn exports_exist() {
+    let promise = upiqrcode::svg_qr_code("upi://pay?pa=merchant%40bank&pn=Acme%20Corp".into());
+    assert!(promise.is_object());
 }

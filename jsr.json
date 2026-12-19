@@ -1,6 +1,6 @@
 {
   "name": "@pratyay360/upiqrcode",
-  "version": "1.5.10",
+  "version": "1.5.11",
   "license": "Apache-2.0",
   "exports": "./mod.ts",
   "publish": {
